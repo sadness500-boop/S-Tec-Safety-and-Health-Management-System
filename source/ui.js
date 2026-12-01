@@ -78,7 +78,7 @@ function openRef() {
 /* ---------- 안전보건 담당 (지정되어야 프로그램 구동) ---------- */
 function readPhoto(file, cb) { shrinkPhoto(file, 128).then(cb).catch(() => toast('사진을 읽을 수 없습니다. JPG나 PNG를 선택하세요')); }
 function mgrFormHtml() {
-  const m = UI.manager || { name: '', title: '', org: APP.branch, phone: '', email: '', photo: '', br: '' };
+  const m = UI.manager || (window.STEC_MEFILL||(x=>x))({ name: '', title: '', org: APP.branch, phone: '', email: '', photo: '', br: '' });
   return `<div class="avatar-edit"><div class="av" id="mgAv">${m.photo ? `<img src="${m.photo}" alt="">` : esc((m.name || '담')[0])}</div>
     <div><label class="btn sm" for="mgFile">사진 선택</label><input type="file" id="mgFile" accept="image/*" hidden> <button class="btn sm" id="mgNoPh" type="button">사진 빼기</button></div></div>
     <div class="grid2"><div class="field"><label for="mgName">성명 (필수)</label><input id="mgName" value="${esc(m.name)}" autocomplete="name"></div>
@@ -90,7 +90,7 @@ function mgrFormHtml() {
     <div class="err" id="mgErr"></div>`;
 }
 function bindMgrForm(root, done) {
-  let photo = (UI.manager && UI.manager.photo) || '';
+  let photo = UI.manager ? (UI.manager.photo || '') : ((window.STEC_ME && STEC_ME.photo) || '');
   root.querySelector('#mgFile').onchange = ev => { const f = ev.target.files[0]; if (f) readPhoto(f, d => { photo = d; root.querySelector('#mgAv').innerHTML = `<img src="${d}" alt="">`; }); };
   root.querySelector('#mgNoPh').onclick = () => { photo = ''; root.querySelector('#mgAv').textContent = (root.querySelector('#mgName').value || '담')[0]; };
   return () => {
