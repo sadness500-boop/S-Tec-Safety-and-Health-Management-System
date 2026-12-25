@@ -77,3 +77,6 @@ icons/ · assets/      앱 아이콘
 빌드: `python3 source/build.py`
 
 Designed & Developed by Rat Rae Choi
+
+#### v1.4.0 (2026-12-25)
+- 👥 인원명부 연동 — 근무자 명부 「👥 인원명부에서 불러오기」(통합관리 콘솔 사원명부 → 이 사업장 인원 · 업종 · 역할 · 배치일 · 퇴사일), TBM 「근태관리에서 근무자」가 비면 인원명부로
