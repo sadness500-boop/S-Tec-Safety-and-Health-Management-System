@@ -915,7 +915,7 @@ async function ledImportRun(files, sites, opt) {
 
 /* 회사 양식팩 카드 */
 function lpCardHtml() {
-  const m = LP.man, own = typeof isOwnerUser === 'function' && isOwnerUser();
+  const m = LP.man && Array.isArray(LP.man.files) ? LP.man : null, own = typeof isOwnerUser === 'function' && isOwnerUser();
   const n = m ? new Set(m.files.map(x => x.k)).size : 0, f = m ? m.files.filter(x => x.kind === 'f').length : 0, o = m ? m.files.filter(x => x.kind === 'o').length : 0, st = m ? m.files.filter(x => x.kind === 's').length : 0;
   return `<div class="card" style="--c:${m ? '#1B7A34' : '#B45309'}"><h2>📦 회사 양식팩 <span class="r">${m ? `${esc(m.ver || '')} · ${LP.from === 'server' ? '서버' : '이 기기'}` : '없음'}</span></h2><div class="body">
     ${m ? `<p>회사 양식 <b>${f}</b> · 원본(이수증 · 수료증 · 교안 등) <b>${o}</b> · 사업장 기존 서류 <b>${st}</b> — 파일 ${n}개</p><p class="hint">관리대장 서류는 이 양식팩의 <b>회사 양식 그대로</b> 만들어집니다.</p>`

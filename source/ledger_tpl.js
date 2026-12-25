@@ -20,7 +20,7 @@ async function lpInit(force) {
   const c = lpClient();
   if (c) try {
     const { data, error } = await c.storage.from(LP.bucket).download('manifest.json');
-    if (!error && data) { const m = JSON.parse(await data.text()); if (!LP.man || m.ver !== LP.man.ver || force) { LP.man = m; LP.from = 'server'; await ldbPut('pk:manifest', m); } else if (LP.from !== 'local') LP.from = 'server'; }
+    if (!error && data) { const m = JSON.parse(await data.text()); if (!m || !Array.isArray(m.files)) throw new Error('양식팩 목록 형식 오류'); if (!LP.man || m.ver !== LP.man.ver || force) { LP.man = m; LP.from = 'server'; await ldbPut('pk:manifest', m); } else if (LP.from !== 'local') LP.from = 'server'; }
   } catch (e) { }
   return LP.man;
 }

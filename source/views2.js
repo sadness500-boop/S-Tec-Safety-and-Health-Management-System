@@ -112,7 +112,7 @@ RENDER.tbm = function renderTbm() {
   $('#tAms').onclick = async () => {
     const sb = sbClient(); let rows = null;
     if (sb) { try { const { data, error } = await sb.rpc('ams_roster', { p_site: s.name, p_date: V.tbmD }); if (!error && Array.isArray(data)) rows = data; } catch (e) { } }
-    if (!rows || !rows.length) return toast('근태관리 공유 근무표가 아직 연결되지 않았습니다 — 근무자 명부 기준으로 표시합니다', 3800);
+    if (!rows || !rows.length) { try { if (roBlock(s.key)) return; const W0 = SH.wk[s.key] = SH.wk[s.key] || []; const r = await pullRoster(s, W0); if (r.rows) { saveSH(); queueShare('wk_' + s.key); toast(`👥 인원명부 ${r.rows}명 확인 · 새로 ${r.add}명 명부 추가`); RENDER.tbm(); return; } } catch (e) { } return toast('근태관리 공유 근무표 · 인원명부에 이 사업장 인원이 없습니다 — 근무자 명부 기준으로 표시합니다', 3800); }
     const W = SH.wk[s.key] = SH.wk[s.key] || []; let n = 0; rows.forEach(x => { const nm = x.name || x.worker; if (nm && !W.find(w => w.name === nm)) { W.push({ id: uid(), name: nm, job: V.tbmJob, role: x.role || '', hired: x.hired || '' }); n++; } });
     saveSH(); toast(`근태관리 근무자 ${rows.length}명 확인 · 새로 ${n}명 명부 추가`); RENDER.tbm();
   };

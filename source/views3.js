@@ -143,6 +143,24 @@ RENDER.edu = function renderEdu() {
   host.querySelectorAll('[data-et]').forEach(b => b.onclick = () => { V.eduTab = b.dataset.et; RENDER.edu(); });
   ({ wk: eduWorkers, edu: eduList, ppe: eduPpe })[V.eduTab](s, $('#eduBody'));
 };
+/* v1.12 👥 인원명부(통합관리 콘솔) → 이 사업장 근무자 — 관리범위 안 인원만, 같은 사람(이름)은 고치지 않고 새 사람만 더함 */
+async function rosterForSite(s) {
+  const M = window.StecMaster; if (!M || !M.roster) throw new Error('공통 도구를 불러오지 못했습니다');
+  const R = await M.roster('stsh', true); if (!R.ok) throw new Error('로그인 후 사용할 수 있습니다');
+  const g = M.rosterBySite(R.live, SITE_LIST, 'name').filter(x => x.site === s);
+  return g.flatMap(x => x.rows);
+}
+function rosterJob(r, s) { const t = (r.duty || '') + ' ' + (r.job || '') + ' ' + (r.job_kind || '');
+  const j = /주차/.test(t) ? 'prk' : /안내|리셉/.test(t) ? 'info' : /조리|급식/.test(t) ? 'cook' : /시설|영선|설비/.test(t) ? 'fac' : /미화|청소/.test(t) ? 'cln' : /보안|경비|SE/.test(t) ? 'sec' : '';
+  return j && s.jobs.includes(j) ? j : (j || s.jobs[0]); }
+function rosterRole(r) { return /장|소장|팀장|반장|조장/.test(r.duty || '') ? r.duty : (r.duty || ''); }
+async function pullRoster(s, W) {
+  const rows = await rosterForSite(s); let add = 0, upd = 0;
+  rows.forEach(r => { const w = W.find(x => x.name === r.name);
+    if (w) { if (!w.hired && r.hire) { w.hired = r.hire; upd++; } if (!w.role && r.duty) { w.role = rosterRole(r); upd++; } if (r.leave && !w.out) { w.out = r.leave; upd++; } return; }
+    W.push({ id: uid(), name: r.name, job: rosterJob(r, s), role: rosterRole(r), hired: r.hire || '', out: r.leave || '', type: '', emp: r.emp_no || '' }); add++; });
+  return { rows: rows.length, add, upd };
+}
 function eduWorkers(s, host) {
   const W = (SH.wk[s.key] || []).map(w => Object.assign({}, w));
   const draw = () => {
@@ -150,7 +168,7 @@ function eduWorkers(s, host) {
       <div class="tblw"><table class="t"><thead><tr><th>성명</th><th>업종</th><th>역할</th><th>배치일</th><th>교육 구분</th><th>퇴사일</th><th></th></tr></thead><tbody>
       ${W.map((w, i) => `<tr data-i="${i}"><td><input data-k="name" value="${esc(w.name)}"></td><td><select data-k="job">${jobOptions(w.job || s.jobs[0], '', Object.keys(JOBS))}</select></td><td><input data-k="role" value="${esc(w.role || '')}" placeholder="반장·근무자"></td><td><input type="date" data-k="hired" value="${esc(w.hired || '')}"></td><td><select data-k="type"><option value="" ${w.type !== 'off' ? 'selected' : ''}>현장(반기 12h)</option><option value="off" ${w.type === 'off' ? 'selected' : ''}>사무·판매(반기 6h)</option></select></td><td><input type="date" data-k="out" value="${esc(w.out || '')}"></td><td><button class="btn sm warn" data-wx="${i}">삭제</button></td></tr>`).join('')}
       </tbody></table></div>
-      <div class="row" style="margin-top:8px"><button class="btn" id="wAdd">＋ 근무자 추가</button><button class="btn" id="wPaste">📋 엑셀에서 붙여넣기</button><span style="margin-left:auto"></span><button class="btn pri" id="wSave">💾 명부 저장</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="wAdd">＋ 근무자 추가</button><button class="btn" id="wPaste">📋 엑셀에서 붙여넣기</button><button class="btn xl" id="wRoster" title="통합관리 콘솔 「👥 인원명부」에 올린 사원명부에서 이 사업장 인원을 가져옵니다">👥 인원명부에서 불러오기</button><span style="margin-left:auto"></span><button class="btn pri" id="wSave">💾 명부 저장</button></div>
       <p class="hint">근태관리 프로그램과 연결되면 오늘 근무자가 TBM 참석 대상으로 자동으로 들어옵니다. 신규 배치자(배치일이 최근 2개월 이내)는 채용 시 교육 이수 여부를 확인해 미이수 알림을 띄웁니다. 공개 저장소·고객사 제출본에는 이름을 「김○○」로 가릴 수 있습니다.</p>
     </div></div>`;
     const collect = () => host.querySelectorAll('tr[data-i]').forEach(tr => { const w = W[+tr.dataset.i]; tr.querySelectorAll('[data-k]').forEach(f => w[f.dataset.k] = f.value.trim ? f.value.trim() : f.value); });
@@ -160,6 +178,7 @@ function eduWorkers(s, host) {
       md.querySelector('#mClose').onclick = closeModal;
       md.querySelector('#pOk').onclick = () => { collect(); const jm = Object.fromEntries(Object.entries(JOBS).map(([k, v]) => [v.s, k])); md.querySelector('#pT').value.split('\n').map(l => l.split(/\t|,/).map(x => x.trim())).filter(c => c[0]).forEach(c => W.push({ id: uid(), name: c[0], job: jm[c[1]] || s.jobs[0], role: c[2] || '', hired: /\d{4}/.test(c[3] || '') ? c[3].replace(/\./g, '-').slice(0, 10) : '', type: '' })); closeModal(); draw(); };
     });
+    $('#wRoster').onclick = async () => { collect(); try { const r = await pullRoster(s, W); if (!r.rows) return toast('인원명부에 이 사업장 인원이 없습니다 — 통합관리 콘솔 「👥 인원명부」를 확인하세요', 4200); draw(); toast(`인원명부 ${r.rows}명 확인 · 새로 ${r.add}명 추가 — 「💾 명부 저장」을 눌러 저장하세요`, 4200); } catch (e) { toast('불러오지 못했습니다: ' + (e.message || e)); } };
     $('#wSave').onclick = () => { collect(); if (W.some(w => !w.name)) return toast('이름이 빈 줄이 있습니다'); putWorkers(s.key, W); toast('근무자 명부를 저장했습니다'); };
   };
   draw();
