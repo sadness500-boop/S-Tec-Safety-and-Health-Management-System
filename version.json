@@ -1,7 +1,7 @@
 {
-  "version": "1.4.1",
-  "date": "2026-12-25",
-  "note": "안정화 — 15개 프로그램 공통 오류 방어(예기치 않은 오류에도 화면이 멈추지 않고 기록 · 저장공간 가득 참 알림), 공통 상단 버튼 최신화, 통합 로그인 · 인원명부 · 기준정보 연결 보강 · 📒 관리대장 화면 양식팩 목록 오류 방어 · 내 정보로 담당자 자동 채움 반영",
-  "html": "releases/S-Tec-Safety-and-Health-Management-System_v1.4.1.html",
-  "apk": "releases/S-Tec-Safety-and-Health-Management-System_v1.4.1.apk"
+  "version": "1.5.0",
+  "date": "2026-12-26",
+  "note": "여러 기기(PC·휴대폰·태블릿) 실시간 연동 — 통합 로그인 공유, 화면 복귀·1분마다 다른 기기 기록 불러오기, 저장 실패 시 자동 재시도",
+  "html": "releases/S-Tec-Safety-and-Health-Management-System_v1.5.0.html",
+  "apk": "releases/S-Tec-Safety-and-Health-Management-System_v1.5.0.apk"
 }

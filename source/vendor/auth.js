@@ -18,7 +18,10 @@ const CFG_SOURCES = [
   'auth-config.json',
   AC.cfgRaw
 ];
-const LS = { cfg:PFX+'_auth_cfg', dev:PFX+'_device_id', devName:PFX+'_device_name', loginAt:PFX+'_login_at',
+const STEC_SSO = 'stec_auth_session';            /* 통합 로그인: 같은 주소의 모든 에스텍 프로그램이 한 번 로그인을 같이 씀 */
+function stecSSO(old){ try{ if(old && old !== STEC_SSO){ const v = localStorage.getItem(old); if(v && !localStorage.getItem(STEC_SSO)) localStorage.setItem(STEC_SSO, v); if(v) localStorage.removeItem(old); } }catch(e){} return STEC_SSO; }
+function stecShared(own, shared){ try{ if(localStorage.getItem(shared) == null){ const o = localStorage.getItem(own); if(o != null) localStorage.setItem(shared, o); } }catch(e){} return shared; }
+const LS = { cfg:PFX+'_auth_cfg', dev:stecShared(PFX+'_device_id','stec_device_id'), devName:stecShared(PFX+'_device_name','stec_device_name'), loginAt:stecShared(PFX+'_login_at','stec_login_at'),
              okAt:PFX+'_auth_ok_at', okUser:PFX+'_auth_ok_user', meta:PFX+'_sync_meta', prof:PFX+'_auth_profile',
              lastEmail:PFX+'_last_email', syncOwner:PFX+'_sync_owner', reloaded:PFX+'_sync_reloaded', session:PFX+'_auth_session' };
 const HOOKS = AC.hooks || [];                         /* [함수이름, 저장키] — 이 함수가 불리면 해당 키를 서버로 올림 */
@@ -554,7 +557,31 @@ function hookStore(){
       return r; };
     hooked.__hooked=true; window[fn]=hooked;
   });
+  /* v3 연동: 저장 함수 이름과 상관없이 이 기기에 저장되는 순간(localStorage) 서버로 올림 — PC · 휴대폰 · 태블릿 연동 */
+  try{ const SP=window.Storage && Storage.prototype; if(SP && !SP.__stecSync){ const oS=SP.setItem, oR=SP.removeItem;
+    const t=(st,k)=>{ try{ k=String(k); if(!applying && st===window.localStorage && SYNC_KEYS.includes(k)){ setMeta(k,new Date().toISOString()); schedulePush(k); } }catch(e){} };
+    SP.setItem=function(k,v){ const r=oS.call(this,k,v); t(this,k); return r; };
+    SP.removeItem=function(k){ const r=oR.call(this,k); t(this,k); return r; };
+    Object.defineProperty(SP,'__stecSync',{value:true}); } }catch(e){}
+  liveSync();
 }
+/* v3 연동: 1분마다 · 화면으로 돌아올 때 · 인터넷이 다시 연결될 때 다른 기기에서 바뀐 내용을 받아 옴 */
+let LIVE_ON=false, LIVE_BUSY=false, LIVE_AT=0;
+function liveSync(){
+  if(LIVE_ON) return; LIVE_ON=true;
+  const run=async(force)=>{ if(!PROFILE||!SB||LIVE_BUSY||document.hidden) return; if(!force && Date.now()-LIVE_AT<15000) return; LIVE_BUSY=true; LIVE_AT=Date.now();
+    try{ for(const k of Object.keys(pushTimers)){ if(pushTimers[k]){ clearTimeout(pushTimers[k]); pushTimers[k]=null; await pushKey(k); } } await syncPull(false,true); }catch(e){} LIVE_BUSY=false; };
+  setInterval(()=>run(false), 60000);
+  document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>run(true),500); });
+  window.addEventListener('online',()=>setTimeout(()=>run(true),1000));
+  window.addEventListener('focus',()=>setTimeout(()=>run(false),500));
+  window.addEventListener('pagehide',()=>{ for(const k of Object.keys(pushTimers)){ if(pushTimers[k]){ clearTimeout(pushTimers[k]); pushTimers[k]=null; pushKey(k); } } });
+}
+function syncBusy(){ const a=document.activeElement; return !!(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)); }
+function syncBanner(){ if(document.getElementById('stecSyncBn')) return; const d=document.createElement('div'); d.id='stecSyncBn';
+  d.setAttribute('style','position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147482000;background:#0b5;color:#fff;font:700 13px/1.4 system-ui,sans-serif;padding:10px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);display:flex;gap:10px;align-items:center');
+  d.innerHTML='🔄 다른 기기에서 바뀐 내용이 있습니다 <button style="border:0;border-radius:8px;padding:5px 10px;font-weight:800;cursor:pointer">불러오기</button>';
+  d.querySelector('button').onclick=()=>location.reload(); document.body.appendChild(d); }
 function schedulePush(k){ if(!PROFILE||!SB) return; clearTimeout(pushTimers[k]); pushTimers[k]=setTimeout(()=>pushKey(k), (k===SH_KEY && isShared() && !canEditShared()) ? 300 : 1500); }
 async function pushKey(k){
   if(!PROFILE||!SB) return;
@@ -562,9 +589,9 @@ async function pushKey(k){
   let v=null; try{ v=JSON.parse(lsGet(k)); }catch(e){}
   const {data,error}=await SB.rpc('sync_push',{p_k:k,p_v:v,p_device:deviceId()});
   if(!error){ setMeta(k,data); syncState='동기화 '+fmtDT(new Date()).slice(11); renderAcct(); }
-  else { syncState='동기화 대기'; renderAcct(); }
+  else { syncState='동기화 대기 — '+String(error.message||'').slice(0,40); renderAcct(); clearTimeout(pushTimers[k]); pushTimers[k]=setTimeout(()=>pushKey(k), 30000); }   /* 실패하면 30초 뒤 다시 */
 }
-async function syncPull(isLogin){
+async function syncPull(isLogin, live){
   const {data,error}=await SB.rpc('sync_pull'); if(error||!Array.isArray(data)) return;
   { const i=data.findIndex(r=>r.k===SH_KEY); OWN_CLOUD = i>=0 ? data[i] : null; if(isShared() && i>=0) data.splice(i,1); }
   BAKS = data.filter(r=>/^ams_bak_/.test(r.k)); for(let i=data.length-1;i>=0;i--) if(/^ams_bak_/.test(data[i].k)) data.splice(i,1);
@@ -590,6 +617,7 @@ async function syncPull(isLogin){
   if(isShared() && await pullShared()) changed=true;
   for(const k of SYNC_KEYS){ if(k===SH_KEY && isShared()) continue; const c=cloud[k]; if(lsGet(k)!=null && (!c || Date.parse(meta()[k]||0)>Date.parse(c.updated_at))) await pushKey(k); }
   syncState=(isShared() ? (canEditShared()?'공유 근태 ':'👁 보기 전용 ') : '동기화 ')+fmtDT(new Date()).slice(11); renderAcct();
+  if(changed && live){ if(syncBusy() || document.querySelector('.modal.show,.modal.on,#agPop:not(.hidden),.pop.show')) syncBanner(); else { try{ window.toast && toast('다른 기기의 기록을 불러왔습니다'); }catch(e){} setTimeout(()=>location.reload(),400); } return; }
   if(changed && !sessionStorage.getItem(LS.reloaded)){
     sessionStorage.setItem(LS.reloaded,'1');
     tip('다른 기기의 기록을 불러왔습니다'); setTimeout(()=>location.reload(),400);
@@ -997,7 +1025,7 @@ async function boot(retry){
   viewLoading(retry?'다시 확인 중…':'접속 확인 중…');
   if(!window.supabase||!window.supabase.createClient){ viewBlocked('offline'); return; }
   if(!SB){
-    SB = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:LS.session}});
+    SB = window.supabase.createClient(CFG.supabaseUrl, CFG.supabaseAnonKey, {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:stecSSO(LS.session)}});
     SB.auth.onAuthStateChange((ev)=>{ if(ev==='PASSWORD_RECOVERY'){ recoveryMode=true; viewChangePw(false); } });
     window.APP_AUTH = window[(AC.globalName||'APP_AUTH')] = {get profile(){return PROFILE}, openAdmin, logout, client:SB};
   }
