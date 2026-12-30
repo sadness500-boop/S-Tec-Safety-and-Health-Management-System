@@ -3845,7 +3845,7 @@ const APP = {
   ko: '에스텍 안전보건 관리 시스템',
   sub: '중대재해처벌법 대응',
   code: 'stsh',
-  version: 'v1.6.0',
+  version: 'v1.6.1',
   build: '2026-11-28',
   shareUrl: 'https://sadness500-boop.github.io/S-Tec-Safety-and-Health-Management-System/',
   apkUrl: 'https://github.com/sadness500-boop/S-Tec-Safety-and-Health-Management-System/releases/download/app-latest/stsh-latest.apk',
@@ -4239,6 +4239,10 @@ async function pullShare(r) {
   finally { busy(false); }
 }
 async function pushAllShare() { KINDS.forEach(k => Object.keys(SH[k]).forEach(id => SHARE.q.add(id))); Object.keys(SH.wk).forEach(k => SHARE.q.add('wk_' + k)); SHARE.ok = null; await flushShare(); }
+/* 안정화: 로그인 뒤 하루 한 번, 이 기기에만 있던 기록을 공유 서버에 자동으로 올림 — 다른 기기 · 본사 집계 · 고객사 포털 리포트가 같은 기록을 봄 */
+(function autoShareBackfill() { let n = 0; const t = setInterval(() => { n++; const A = window.STSH_AUTH, sb = A && A.client && A.profile ? A.client : null;
+  if (sb) { clearInterval(t); try { const k = 'stsh_share_auto', last = +localStorage.getItem(k) || 0; if (Date.now() - last > 864e5) { localStorage.setItem(k, String(Date.now())); setTimeout(() => { pushAllShare().catch(() => { }); }, 8000); } } catch (e) { } }
+  else if (n > 90) clearInterval(t); }, 4000); })();
 function renderShareState() {
   const el = $('#shareState'); if (!el) return;
   const sb = sbClient();
