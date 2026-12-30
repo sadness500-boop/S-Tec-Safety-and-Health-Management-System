@@ -1,7 +1,7 @@
 {
-  "version": "1.5.0",
-  "date": "2026-12-26",
-  "note": "여러 기기(PC·휴대폰·태블릿) 실시간 연동 — 통합 로그인 공유, 화면 복귀·1분마다 다른 기기 기록 불러오기, 저장 실패 시 자동 재시도",
-  "html": "releases/S-Tec-Safety-and-Health-Management-System_v1.5.0.html",
-  "apk": "releases/S-Tec-Safety-and-Health-Management-System_v1.5.0.apk"
+  "version": "1.6.0",
+  "date": "2026-12-31",
+  "note": "📑 고객사 요청서류 — 요청 목록 붙여넣기 · 파일 불러오기 → 서류 사전 78종 자동 매칭 · 사업장 비치/자동 작성/발급 필요 판정 · 요청 순서 제출 패키지(목록표 · 회신 공문) · 신규 자동 작성 서식 19종 · 공개자료(법령 · 안전보건공단 · 고용노동부) 찾기와 당사 양식 정리",
+  "html": "releases/S-Tec-Safety-and-Health-Management-System_v1.6.0.html",
+  "apk": "releases/S-Tec-Safety-and-Health-Management-System_v1.6.0.apk"
 }
